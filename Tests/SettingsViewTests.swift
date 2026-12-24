@@ -105,6 +105,29 @@ struct SettingsViewTests {
     }
 
     @MainActor
+    @Test("Intercept Home Button row is the last Controls row and toggles config")
+    func interceptHomeButtonRow() {
+        #expect(SettingsView.Row.interceptHomeButton.tab == .controllers)
+        let titles = SettingsConfigController.sections.flatMap(\.items)
+        #expect(titles.count == SettingsView.Row.allCases.count)
+        #expect(titles[SettingsView.Row.interceptHomeButton.rawValue] == "Intercept Home Button (Replace Apple Games)")
+        #expect(titles[SettingsView.Row.pauseGameInBackground.rawValue] == "Pause Game in Background")
+
+        var config = LauncherConfig.defaultConfig
+        let off = SettingsConfigController.toggle(row: .interceptHomeButton, config: &config)
+        #expect(off?.needsRescan == false)
+        #expect(off?.sound == .toggleOff)
+        #expect(config.interceptHomeButton == false)
+
+        var lastCustomDir: String?
+        let on = SettingsConfigController.cycle(
+            row: .interceptHomeButton, step: 1, isRepeat: false, config: &config, lastCustomGamesDir: &lastCustomDir
+        )
+        #expect(on?.sound == .toggleOn)
+        #expect(config.interceptHomeButton == true)
+    }
+
+    @MainActor
     @Test("Fullscreen Mode and UI Sounds live in Display & Audio tab")
     func displayAndAudioTabOwnsFullscreenAndSounds() {
         let videoRows = VideoOptionsView.Row.allCases

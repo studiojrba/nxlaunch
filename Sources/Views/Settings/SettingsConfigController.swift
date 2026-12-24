@@ -64,6 +64,13 @@ enum SettingsConfigController {
                 "Pause Game in Background",
             ]
         ),
+        SectionSpec(
+            tab: .controllers,
+            header: "HOME BUTTON",
+            items: [
+                "Intercept Home Button (Replace Apple Games)",
+            ]
+        ),
     ]
 
     private static let presetDirs = [
@@ -139,7 +146,7 @@ enum SettingsConfigController {
         case .rescanLibrary:
             return nil
         case .onlyNxnative, .onlineMetadata, .showStartupProfilePicker, .pauseGameInBackground, .heroBackdrop,
-             .keepScreenAwake, .hapticsEnabled:
+             .keepScreenAwake, .hapticsEnabled, .interceptHomeButton:
             return toggle(row: row, config: &config)
         case .showBatteryPercentage:
             config.batteryDisplayMode = config.batteryDisplayMode.cycled(by: step)
@@ -198,6 +205,9 @@ enum SettingsConfigController {
         case .heroBackdrop:
             config.heroBackdropEnabled.toggle()
             return (false, config.heroBackdropEnabled ? .toggleOn : .toggleOff)
+        case .interceptHomeButton:
+            config.interceptHomeButton.toggle()
+            return (false, config.interceptHomeButton ? .toggleOn : .toggleOff)
         case .gamesDir, .rescanLibrary, .returnChordMode, .backgroundStyle, .screensaverTimeout,
              .screensaverStyle, .showBatteryPercentage:
             return nil

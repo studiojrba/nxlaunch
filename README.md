@@ -241,6 +241,12 @@ Turning your Switch dumps into a polished living-room library takes just two app
   </tbody>
 </table>
 
+### Controller Home Button
+
+On macOS the controller **Home** button opens Apple's Games app. With **Settings → Controls → Intercept Home Button (Replace Apple Games)** on (the default), nxLaunch closes the Games app as it opens and comes to the front instead. If a game is running it does a Quick-Return; if you are already back in nxLaunch mid-game it just stays in front (it never jumps you back into the game). Turn the setting off to use Apple's Games app normally.
+
+This only works while nxLaunch is running. Closing the nxLaunch window quits the app, so to have the Home button work right after you log in, add nxLaunch under **System Settings → General → Login Items & Extensions → Open at Login**.
+
 ---
 
 ## Installation
@@ -286,6 +292,10 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for developmen
 ## License
 
 This project is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.
+
+### Credits
+
+- The Apple Games Home-button interception pattern is adapted from **[vTanco/nxnative-console](https://github.com/vTanco/nxnative-console)** (MIT License, Copyright (c) 2026 vTanco). See [Resources/LICENSES/nxnative-console-MIT.txt](Resources/LICENSES/nxnative-console-MIT.txt).
 
 ---
 

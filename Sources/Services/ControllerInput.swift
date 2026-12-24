@@ -66,7 +66,7 @@ final class ControllerInput {
     private var attachedControllerIDs = Set<ObjectIdentifier>()
     private var activeDirection: NavDirection?
     private var repeatTask: Task<Void, Never>?
-    private var homePressStartedAt: Date?
+    private var homeTapTracker = HomeButtonTapTracker()
     private var batteryObservations: [ObjectIdentifier: [NSKeyValueObservation]] = [:]
 
     private var wasAPressed = false
@@ -104,6 +104,8 @@ final class ControllerInput {
             object: nil
         )
 
+        // Always on: the background Quick-Return chord needs controller events while a game (or Apple
+        // Games, before GamesAppInterceptor closes it) is frontmost. Never reset when interception is off.
         GCController.shouldMonitorBackgroundEvents = true
         GCController.startWirelessControllerDiscovery(completionHandler: nil)
         for controller in GCController.controllers() {
@@ -151,7 +153,7 @@ final class ControllerInput {
         wasMenuPressed = false
         wasLeftThumbstickPressed = false
         wasReturnChordPressed = false
-        homePressStartedAt = nil
+        homeTapTracker.reset()
     }
 
     private func syncPressedStatesFromControllers() {
@@ -373,15 +375,11 @@ final class ControllerInput {
         guard !isPaused else { return }
         if returnChordMode == .home, isBackgroundChordOnly {
             if pressed {
-                if homePressStartedAt == nil {
-                    homePressStartedAt = Date()
-                }
+                homeTapTracker.press(at: Date())
                 wasReturnChordPressed = true
             } else {
                 wasReturnChordPressed = false
-                let heldSeconds = homePressStartedAt.map { Date().timeIntervalSince($0) } ?? 0
-                homePressStartedAt = nil
-                if heldSeconds < 0.5 {
+                if homeTapTracker.release(at: Date()) {
                     onReturnChord?()
                 }
             }

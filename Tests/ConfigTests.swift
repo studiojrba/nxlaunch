@@ -88,6 +88,26 @@ struct ConfigTests {
         #expect(LauncherConfig.defaultConfig.pauseGameInBackground == false)
     }
 
+    @Test("interceptHomeButton defaults on, decodes explicit false, and round-trips")
+    func interceptHomeButtonDecoding() throws {
+        #expect(LauncherConfig.defaultConfig.interceptHomeButton == true)
+
+        let legacy = try JSONDecoder().decode(LauncherConfig.self, from: Data(#"{"only_nxnative": true}"#.utf8))
+        #expect(legacy.interceptHomeButton == true)
+
+        let json = #"{"intercept_home_button": false}"#
+        let data = try #require(json.data(using: .utf8))
+        let config = try JSONDecoder().decode(LauncherConfig.self, from: data)
+        #expect(config.interceptHomeButton == false)
+
+        let encoded = try JSONEncoder().encode(config)
+        let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["intercept_home_button"] as? Bool == false)
+
+        let roundTripped = try JSONDecoder().decode(LauncherConfig.self, from: encoded)
+        #expect(roundTripped.interceptHomeButton == false)
+    }
+
     @Test("restoreDisplayOnQuit decodes explicit false and round-trips")
     func restoreDisplayOnQuitDecoding() throws {
         let json = #"{"restore_display_on_quit": false}"#

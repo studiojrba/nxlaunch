@@ -26,6 +26,7 @@ final class SettingsView: NSView {
         case showBatteryPercentage
         case returnChordMode
         case pauseGameInBackground
+        case interceptHomeButton
 
         var tab: Tab {
             switch self {
@@ -33,7 +34,8 @@ final class SettingsView: NSView {
                 .library
             case .backgroundStyle, .heroBackdrop, .screensaverTimeout, .screensaverStyle, .keepScreenAwake:
                 .appearance
-            case .hapticsEnabled, .showBatteryPercentage, .returnChordMode, .pauseGameInBackground:
+            case .hapticsEnabled, .showBatteryPercentage, .returnChordMode, .pauseGameInBackground,
+                 .interceptHomeButton:
                 .controllers
             }
         }
@@ -650,7 +652,7 @@ final class SettingsView: NSView {
             SoundFX.play(.check)
             Haptics.play(.tick)
         case .onlyNxnative, .onlineMetadata, .showStartupProfilePicker, .pauseGameInBackground, .heroBackdrop,
-             .keepScreenAwake, .hapticsEnabled:
+             .keepScreenAwake, .hapticsEnabled, .interceptHomeButton:
             guard let result = SettingsConfigController.toggle(row: row, config: &config) else { return }
             SoundFX.play(result.sound)
             Haptics.play(result.sound == .blocked ? .bump : .tick)
@@ -722,7 +724,7 @@ final class SettingsView: NSView {
     private func confirmLabel(for row: Row?) -> String {
         switch row {
         case .onlyNxnative, .onlineMetadata, .showStartupProfilePicker, .pauseGameInBackground, .heroBackdrop,
-             .keepScreenAwake, .hapticsEnabled:
+             .keepScreenAwake, .hapticsEnabled, .interceptHomeButton:
             "Toggle"
         case .rescanLibrary:
             "Rescan"
@@ -796,6 +798,11 @@ final class SettingsView: NSView {
             animated: animated
         )
         rowViews[Row.pauseGameInBackground.rawValue].setEnabled(pauseAvailable)
+        rowViews[Row.interceptHomeButton.rawValue].configure(
+            isOn: config.interceptHomeButton,
+            selected: selectedRow == Row.interceptHomeButton.rawValue,
+            animated: animated
+        )
         rowViews[Row.backgroundStyle.rawValue].configure(
             backgroundStyle: config.backgroundStyle,
             selected: selectedRow == Row.backgroundStyle.rawValue,

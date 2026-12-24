@@ -21,6 +21,7 @@ enum AppCallbackBinder {
         let profileForSlot: (Int) -> PlayerProfile?
         let controller: ControllerInput
         let returnHotKey: GlobalReturnHotKey
+        let gamesAppInterceptor: GamesAppInterceptor
         let launchCoordinator: GameLaunchCoordinator
         let displayAndAudio: DisplayAndAudioCoordinator
         let idleCoordinator: IdleScreensaverCoordinator
@@ -65,11 +66,27 @@ enum AppCallbackBinder {
         hooks.returnHotKey.onTriggered = {
             hooks.midGameSession.handleReturnChord()
         }
+        bindGamesAppInterceptor(hooks: hooks)
 
         bindLauncherView(hooks: hooks)
         bindOverlayCallbacks(hooks: hooks)
         bindLaunchLifecycle(hooks: hooks)
         return inputRouter
+    }
+
+    private static func bindGamesAppInterceptor(hooks: Hooks) {
+        let interceptor = hooks.gamesAppInterceptor
+        interceptor.sessionState = {
+            GamesAppInterceptor.SessionState(
+                isGameRunning: hooks.launchCoordinator.isGameRunning,
+                isLaunchPending: hooks.launchCoordinator.isLaunchPending,
+                isReturnedMidGame: hooks.midGameSession.isReturnedMidGame
+            )
+        }
+        interceptor.onQuickReturn = {
+            hooks.midGameSession.handleReturnChord()
+        }
+        interceptor.onBringLauncherForward = hooks.onActivateLauncher
     }
 
     private static func bindMidGameSession(hooks: Hooks) {

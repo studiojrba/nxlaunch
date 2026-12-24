@@ -248,6 +248,8 @@ struct LauncherConfig: Codable {
     var batteryDisplayMode: BatteryDisplayMode
     var returnChordMode: ReturnChordMode
     var pauseGameInBackground: Bool
+    /// Closes Apple Games when the controller Home button launches it and shows nxLaunch instead.
+    var interceptHomeButton: Bool
     var fullscreen: Bool
     var backgroundStyle: LauncherBackgroundStyle
     var onlineMetadataEnabled: Bool
@@ -269,6 +271,7 @@ struct LauncherConfig: Codable {
         case batteryDisplayMode = "battery_display_mode"
         case returnChordMode = "return_chord_mode"
         case pauseGameInBackground = "pause_game_in_background"
+        case interceptHomeButton = "intercept_home_button"
         case fullscreen
         case backgroundStyle = "background_style"
         case onlineMetadataEnabled = "online_metadata_enabled"
@@ -295,6 +298,7 @@ struct LauncherConfig: Codable {
         batteryDisplayMode: .battery,
         returnChordMode: .startSelect,
         pauseGameInBackground: false,
+        interceptHomeButton: true,
         fullscreen: true,
         backgroundStyle: .dynamic,
         onlineMetadataEnabled: true,
@@ -317,6 +321,7 @@ struct LauncherConfig: Codable {
         batteryDisplayMode: BatteryDisplayMode = .battery,
         returnChordMode: ReturnChordMode = .startSelect,
         pauseGameInBackground: Bool = false,
+        interceptHomeButton: Bool = true,
         fullscreen: Bool = true,
         backgroundStyle: LauncherBackgroundStyle = .dynamic,
         onlineMetadataEnabled: Bool = true,
@@ -337,6 +342,7 @@ struct LauncherConfig: Codable {
         self.batteryDisplayMode = batteryDisplayMode
         self.returnChordMode = returnChordMode
         self.pauseGameInBackground = pauseGameInBackground
+        self.interceptHomeButton = interceptHomeButton
         self.fullscreen = fullscreen
         self.backgroundStyle = backgroundStyle
         self.onlineMetadataEnabled = onlineMetadataEnabled
@@ -371,6 +377,8 @@ struct LauncherConfig: Codable {
             try container.decodeIfPresent(ReturnChordMode.self, forKey: .returnChordMode) ?? .startSelect
         pauseGameInBackground =
             try container.decodeIfPresent(Bool.self, forKey: .pauseGameInBackground) ?? false
+        interceptHomeButton =
+            try container.decodeIfPresent(Bool.self, forKey: .interceptHomeButton) ?? true
         fullscreen = try container.decodeIfPresent(Bool.self, forKey: .fullscreen) ?? true
         backgroundStyle =
             try container.decodeIfPresent(LauncherBackgroundStyle.self, forKey: .backgroundStyle)

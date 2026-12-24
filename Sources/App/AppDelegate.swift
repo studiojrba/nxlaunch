@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
     private let controller = ControllerInput()
     private var wasCustomBackupFolderReachable = true
     private let returnHotKey = GlobalReturnHotKey()
+    private let gamesAppInterceptor = GamesAppInterceptor()
     private let launchCoordinator = GameLaunchCoordinator()
     private let displayAndAudio = DisplayAndAudioCoordinator()
     private let scanCoordinator = LibraryScanCoordinator()
@@ -154,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
         CursorActivity.markMouseActive()
         saveStateTask?.cancel()
         returnHotKey.unregister()
+        gamesAppInterceptor.setEnabled(false)
         launchCoordinator.unpauseActiveGame()
         launchCoordinator.cancelPendingTask()
         idleCoordinator.stopAll()
@@ -405,6 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
                 profileForSlot: { [weak self] slot in self?.profileStore.profile(for: slot) },
                 controller: controller,
                 returnHotKey: returnHotKey,
+                gamesAppInterceptor: gamesAppInterceptor,
                 launchCoordinator: launchCoordinator,
                 displayAndAudio: displayAndAudio,
                 idleCoordinator: idleCoordinator,
@@ -641,6 +644,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
         SoundFX.isEnabled = config.soundsEnabled
         Haptics.isEnabled = config.hapticsEnabled
         controller.returnChordMode = config.returnChordMode
+        gamesAppInterceptor.setEnabled(config.interceptHomeButton)
         if !config.pauseGameInBackground {
             launchCoordinator.unpauseActiveGame()
         }
@@ -697,6 +701,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
     }
 
     private func activateLauncher() {
+        if NSApp.isHidden {
+            NSApp.unhide(nil)
+        }
+        if let window, window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
         NSRunningApplication.current.activate(options: .activateAllWindows)
         let openCfg = NSWorkspace.OpenConfiguration()
         openCfg.activates = true
