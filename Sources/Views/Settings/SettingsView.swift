@@ -16,6 +16,7 @@ final class SettingsView: NSView {
         case onlyNxnative
         case onlineMetadata
         case rescanLibrary
+        case steamGridDBKey
         case showStartupProfilePicker
         case backgroundStyle
         case heroBackdrop
@@ -30,7 +31,7 @@ final class SettingsView: NSView {
 
         var tab: Tab {
             switch self {
-            case .gamesDir, .onlyNxnative, .onlineMetadata, .rescanLibrary, .showStartupProfilePicker:
+            case .gamesDir, .onlyNxnative, .onlineMetadata, .rescanLibrary, .steamGridDBKey, .showStartupProfilePicker:
                 .library
             case .backgroundStyle, .heroBackdrop, .screensaverTimeout, .screensaverStyle, .keepScreenAwake:
                 .appearance
@@ -96,6 +97,9 @@ final class SettingsView: NSView {
     }
 
     private var lastCustomGamesDir: String?
+    private let steamGridDBKeyManager = SteamGridDBKeyManager()
+    private var hasSteamGridDBKey = false
+    private var steamGridDBKeyStatusText = "Not Set"
     private var config = LauncherConfig.defaultConfig
     private var lastControllerStatus: ControllerStatus?
 
@@ -459,6 +463,36 @@ final class SettingsView: NSView {
         onConfigChanged?(config, false)
     }
 
+    /// Pastes a SteamGridDB API key from the clipboard into the Keychain, or removes the stored key.
+    private func toggleSteamGridDBKey() {
+        defer {
+            reloadSteamGridDBKeyState()
+            refreshRows()
+            updateHintsIfPossible()
+        }
+        do {
+            if hasSteamGridDBKey {
+                try steamGridDBKeyManager.clear()
+                onToast?("SteamGridDB API key removed", "key.slash")
+            } else {
+                try steamGridDBKeyManager.saveFromClipboard()
+                onToast?("SteamGridDB API key saved to Keychain", "key.fill")
+            }
+            SoundFX.play(.check)
+            Haptics.play(.tick)
+        } catch {
+            SoundFX.play(.blocked)
+            Haptics.play(.bump)
+            onToast?(error.localizedDescription, "exclamationmark.triangle.fill")
+        }
+    }
+
+    /// Reads the Keychain once per change instead of on every row refresh.
+    private func reloadSteamGridDBKeyState() {
+        hasSteamGridDBKey = steamGridDBKeyManager.hasKey
+        steamGridDBKeyStatusText = steamGridDBKeyManager.statusText
+    }
+
     private func toggleUISounds() {
         config.soundsEnabled.toggle()
         SoundFX.isEnabled = config.soundsEnabled
@@ -531,6 +565,7 @@ final class SettingsView: NSView {
         selectedRow = initialRow.rawValue
         mouseGuard.reset()
         rowViews.forEach { $0.clearHover() }
+        reloadSteamGridDBKeyState()
         refreshRows(animated: false)
         saveDataTabView.invalidateCache()
         videoOptionsView.fullscreen = config.fullscreen
@@ -648,6 +683,8 @@ final class SettingsView: NSView {
             SoundFX.play(.check)
             Haptics.play(.tick)
             onRescanLibrary?()
+        case .steamGridDBKey:
+            toggleSteamGridDBKey()
         case .backgroundStyle:
             SoundFX.play(.check)
             Haptics.play(.tick)
@@ -728,6 +765,8 @@ final class SettingsView: NSView {
             "Toggle"
         case .rescanLibrary:
             "Rescan"
+        case .steamGridDBKey:
+            hasSteamGridDBKey ? "Remove Key" : "Paste Key"
         case .screensaverStyle:
             "Preview"
         case .gamesDir, .backgroundStyle, .screensaverTimeout, .showBatteryPercentage, .returnChordMode,
@@ -776,6 +815,9 @@ final class SettingsView: NSView {
         )
         rowViews[Row.rescanLibrary.rawValue].configure(
             text: "Refresh Now", steppable: false, selected: selectedRow == Row.rescanLibrary.rawValue
+        )
+        rowViews[Row.steamGridDBKey.rawValue].configure(
+            text: steamGridDBKeyStatusText, steppable: false, selected: selectedRow == Row.steamGridDBKey.rawValue
         )
         rowViews[Row.showStartupProfilePicker.rawValue].configure(
             isOn: config.showStartupProfilePicker,

@@ -352,7 +352,7 @@ final class LauncherView: NSView {
                 chrome.updateAmbientColor(for: avg, animated: animated)
             },
             onFooterNeedsRebuild: { [weak self] in self?.chrome.rebuildFooter() },
-            selectedTitleID: { [weak self] in self?.selectedGame?.titleID.uppercased() },
+            selectedArtworkKey: { [weak self] in self?.selectedGame.map { GameArtworkKey.sanitized(for: $0) } },
             isHeroLayout: { [weak self] in !(self?.isAllGamesOpen ?? true) }
         )
 
@@ -623,6 +623,11 @@ final class LauncherView: NSView {
 
     func reloadIconCaches() {
         chrome.reloadIconCaches()
+    }
+
+    /// Re-renders every surface showing `game` after its custom artwork changes (cards, hero, ambient).
+    func reloadArtwork(for game: GameEntry) {
+        chrome.reloadArtwork(for: game)
     }
 
     func screensaverItems(libraryStore: LibraryStore) -> [ScreensaverGameItem] {

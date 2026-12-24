@@ -4,6 +4,15 @@ All notable changes to **nxLaunch** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Artwork & App Icon Editor:** New **Artwork & App Icon** row in **Game Options** opens a child modal with **Icon**, **Background**, **Cover**, and **Logo** tabs (L1/R1, Q/E, or click). Each slot shows a live preview with a **Custom**/**Automatic** badge and pixel dimensions, and supports **Choose from File…** (PNG, JPEG, WebP, HEIC, TIFF, ICNS), drag & drop onto the preview, **Browse SteamGridDB**, **Reset to Automatic**, and **Reset All Artwork**. Works with controller, keyboard, and mouse.
+- **Persistent Artwork Overrides:** Custom artwork is stored per game in `~/Library/Application Support/nxLaunch/artwork/<game-key>/` with a `manifest.json`, isolated from the metadata cache so refreshes and **Clear Cache** never remove it. Custom icons flow through `GameAssetStore` (cards, All Games, hero, screensaver, active-game bar) and re-sample ambient/glow colors immediately; custom backgrounds replace the eShop hero banner and logos replace the hero's text title.
+- **macOS App Bundle Icon Sync:** Setting or resetting a game's icon also updates the real `.app` icon in the background. Ad-hoc/unsigned bundles (all `nxnative` builds) get `Contents/Resources/AppIcon.icns` + `CFBundleIconFile`, are re-signed ad-hoc, and are verified with `codesign --verify --strict`, with the original icon backed up under `~/Library/Application Support/nxLaunch/app-icons/` and an atomic rollback on any failure. Developer ID/Apple-signed apps keep their signature and receive a Finder custom icon instead.
+- **SteamGridDB Integration:** Search SteamGridDB and pick icons, heroes, grids, or logos from a thumbnail grid (full-resolution images download only when chosen). The API key lives in the macOS Keychain and can be pasted or removed from **Settings › Library › SteamGridDB API Key** or inline in the editor.
+
 ## [1.8.7] - 2026-12-24
 
 ### Fixed

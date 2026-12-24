@@ -205,6 +205,12 @@ final class AllGamesStageView: NSView {
         updatePageIndicator()
     }
 
+    func reloadIcon(forAppURL appURL: URL) {
+        for card in cards where card.entry.appURL == appURL {
+            card.reloadIcon()
+        }
+    }
+
     func setUseNeutralBorder(_ neutral: Bool, animated: Bool) {
         for card in cards {
             card.setUseNeutralBorder(neutral, animated: animated)

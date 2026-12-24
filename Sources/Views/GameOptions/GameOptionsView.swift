@@ -6,6 +6,7 @@ final class GameOptionsView: NSView {
         case setting(GameSetting)
         case advancedToggle
         case manageSaves
+        case editArtwork
         case resetAll
         case envEntry(EnvOverrideEntry)
         case revealURL(URL)
@@ -15,6 +16,7 @@ final class GameOptionsView: NSView {
     var onClose: (() -> Void)?
     var onRevealInFinder: ((URL) -> Void)?
     var onManageSaves: ((GameEntry) -> Void)?
+    var onEditArtwork: ((GameEntry) -> Void)?
 
     private let modalShell = ModalCardOverlayView(scrimAlpha: 0.70, dismissOnBackdropClick: true)
 
@@ -300,8 +302,22 @@ final class GameOptionsView: NSView {
         }
     }
 
+    static let artworkRowTitle = "Artwork & App Icon"
+    static let artworkRowValue = "Icon · Background · Cover · Logo"
+
     func setSuspendedForChildModal(_ suspended: Bool) {
         modalShell.setCardSuspended(suspended)
+    }
+
+    /// Titles of the save/artwork action rows currently shown, in display order.
+    var actionRowTitles: [String] {
+        navItems.compactMap { item -> String? in
+            switch item {
+            case .manageSaves: "Save Data"
+            case .editArtwork: Self.artworkRowTitle
+            default: nil
+            }
+        }
     }
 
     func dismiss() {
@@ -384,6 +400,11 @@ final class GameOptionsView: NSView {
             SoundFX.play(.open)
             Haptics.play(.tick)
             onManageSaves?(game)
+        case .editArtwork:
+            guard let game = store?.game else { return }
+            SoundFX.play(.open)
+            Haptics.play(.tick)
+            onEditArtwork?(game)
         case .resetAll:
             guard let store, store.resetAllToDefaults() else {
                 SoundFX.play(.blocked)
@@ -458,6 +479,7 @@ final class GameOptionsView: NSView {
             rowsStack.addArrangedSubview(infoLabel)
             infoLabel.widthAnchor.constraint(equalTo: rowsStack.widthAnchor).isActive = true
 
+            addActionRow(title: Self.artworkRowTitle, valueText: Self.artworkRowValue, item: .editArtwork)
             addActionRow(
                 title: "Reveal App in Finder",
                 valueText: store.game.appURL.lastPathComponent,
@@ -468,13 +490,14 @@ final class GameOptionsView: NSView {
             return
         }
 
-        addSectionHeader("SAVE DATA", topSpacing: false)
+        addSectionHeader("SAVES & ARTWORK", topSpacing: false)
         addActionRow(
             title: "Save Data",
             valueText: saveDataBadgeText,
             accentValue: false,
             item: .manageSaves
         )
+        addActionRow(title: Self.artworkRowTitle, valueText: Self.artworkRowValue, item: .editArtwork)
 
         let basicSections = store.sections(basic: true)
         for section in basicSections {
@@ -563,7 +586,7 @@ final class GameOptionsView: NSView {
                 let totalModified = store.modifiedCount()
                 let noun = totalModified == 1 ? "setting" : "settings"
                 row.configureAction(valueText: "\(totalModified) \(noun)", accentValue: totalModified > 0)
-            case .envEntry, .revealURL:
+            case .envEntry, .revealURL, .editArtwork:
                 break
             }
         }
@@ -732,6 +755,8 @@ final class GameOptionsView: NSView {
             noteLabel.stringValue = "Show or hide advanced graphics, performance, and env.txt overrides."
         case .manageSaves:
             noteLabel.stringValue = "Inspect, back up, restore, or copy save data for this game."
+        case .editArtwork:
+            noteLabel.stringValue = "Customize the icon, background, cover, and logo. A custom icon also updates the macOS app icon."
         case .resetAll:
             noteLabel.stringValue = "Resets every modified per-game setting back to its bundled default value."
         case let .envEntry(entry):
@@ -832,6 +857,13 @@ final class GameOptionsView: NSView {
                 hints.append(
                     HintStackBuilder.item(
                         symbol: currentGlyphs.a, label: "Open Saves", key: "Return",
+                        action: { [weak self] in self?.confirmCurrentRow() }
+                    )
+                )
+            case .editArtwork:
+                hints.append(
+                    HintStackBuilder.item(
+                        symbol: currentGlyphs.a, label: "Edit Artwork", key: "Return",
                         action: { [weak self] in self?.confirmCurrentRow() }
                     )
                 )

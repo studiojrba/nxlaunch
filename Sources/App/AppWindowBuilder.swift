@@ -14,6 +14,7 @@ enum AppWindowBuilder {
         let profileModalView: ProfileModalView
         let profileStartupView: ProfileStartupView
         let savesModalView: GameSavesModalView
+        let artworkEditorView: GameArtworkEditorView
         let screensaverView: ScreensaverView
     }
 
@@ -88,6 +89,10 @@ enum AppWindowBuilder {
         savesModalView.autoresizingMask = [.width, .height]
         launcherView.addSubview(savesModalView)
 
+        let artworkEditorView = GameArtworkEditorView(frame: launcherView.bounds)
+        artworkEditorView.autoresizingMask = [.width, .height]
+        launcherView.addSubview(artworkEditorView)
+
         let folderPickerView = FolderPickerView(frame: launcherView.bounds)
         folderPickerView.autoresizingMask = [.width, .height]
         launcherView.addSubview(folderPickerView)
@@ -100,6 +105,7 @@ enum AppWindowBuilder {
             profileStartupView,
             profileModalView,
             savesModalView,
+            artworkEditorView,
             folderPickerView,
         ])
 
@@ -135,6 +141,7 @@ enum AppWindowBuilder {
             profileModalView: profileModalView,
             profileStartupView: profileStartupView,
             savesModalView: savesModalView,
+            artworkEditorView: artworkEditorView,
             screensaverView: screensaverView
         )
     }

@@ -20,6 +20,13 @@ enum SettingsConfigController {
         ),
         SectionSpec(
             tab: .library,
+            header: "ONLINE ARTWORK",
+            items: [
+                "SteamGridDB API Key",
+            ]
+        ),
+        SectionSpec(
+            tab: .library,
             header: "PROFILES",
             items: [
                 "Startup Profile Picker",
@@ -143,7 +150,7 @@ enum SettingsConfigController {
                 config.gamesDir = [presets[0]]
             }
             return (true, .check)
-        case .rescanLibrary:
+        case .rescanLibrary, .steamGridDBKey:
             return nil
         case .onlyNxnative, .onlineMetadata, .showStartupProfilePicker, .pauseGameInBackground, .heroBackdrop,
              .keepScreenAwake, .hapticsEnabled, .interceptHomeButton:
@@ -208,7 +215,7 @@ enum SettingsConfigController {
         case .interceptHomeButton:
             config.interceptHomeButton.toggle()
             return (false, config.interceptHomeButton ? .toggleOn : .toggleOff)
-        case .gamesDir, .rescanLibrary, .returnChordMode, .backgroundStyle, .screensaverTimeout,
+        case .gamesDir, .rescanLibrary, .steamGridDBKey, .returnChordMode, .backgroundStyle, .screensaverTimeout,
              .screensaverStyle, .showBatteryPercentage:
             return nil
         }

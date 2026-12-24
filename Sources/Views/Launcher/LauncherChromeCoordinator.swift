@@ -177,6 +177,20 @@ final class LauncherChromeCoordinator {
         hooks.onLayoutSubtreeIfNeeded()
     }
 
+    /// Reloads the matching Home / All Games cards (their `onIconLoaded` re-samples the ambient color)
+    /// and forces the hero to re-resolve background and logo overrides.
+    func reloadArtwork(for game: GameEntry) {
+        let homeShelf = hooks.homeShelf()
+        homeShelf.reloadIcon(forAppURL: game.appURL)
+        hooks.allGamesTransition().stage.reloadIcon(forAppURL: game.appURL)
+        hooks.heroStage().invalidateArtwork(forGameKey: GameArtworkKey.sanitized(for: game))
+        if homeShelf.cards.indices.contains(homeShelf.selectedIndex) {
+            hooks.onUpdateSelection(false)
+        } else {
+            hooks.onRefreshHeroStage(false)
+        }
+    }
+
     func setProfileFocused(_ focused: Bool) {
         guard isProfileFocused != focused else { return }
         isProfileFocused = focused

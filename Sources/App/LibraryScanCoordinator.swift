@@ -40,6 +40,9 @@ final class LibraryScanCoordinator {
             let scannedGames = await Task.detached(priority: .userInitiated) {
                 GameScanner.scan(config: config)
             }.value
+            // Register custom `.icon` artwork before any card decodes so overrides win from first paint.
+            let iconOverrides = await GameArtworkStore.shared.iconOverrideURLs(for: scannedGames)
+            await GameAssetStore.shared.registerIconOverrides(iconOverrides, for: scannedGames.map(\.appURL))
             let titleIDs = scannedGames.map(\.titleID).filter { !$0.isEmpty }
             let cachedMetadata = (!forceMetadataRefresh && !titleIDs.isEmpty)
                 ? await MetadataService.shared.loadCachedMetadata(for: titleIDs)

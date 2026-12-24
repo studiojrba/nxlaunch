@@ -31,7 +31,15 @@ final class HeroStageCoordinator {
     private(set) var focusZone: HeroFocusZone?
     private(set) var activeScreenshots: [NSImage] = []
     private var activeTotalScreenshotCount = 0
-    private var activeTitleID: String?
+    private var activeTitleID: String? {
+        didSet {
+            if activeTitleID == nil {
+                activeArtworkKey = nil
+            }
+        }
+    }
+
+    private var activeArtworkKey: String?
 
     var metadataByTitleID: [String: GameMetadata] = [:]
     var lastPlayedByKey: [String: Double] = [:]
@@ -81,7 +89,7 @@ final class HeroStageCoordinator {
         onOpenScreenshot: @escaping (Int) -> Void,
         onNeedsAmbientFallback: @escaping (Bool) -> Void,
         onFooterNeedsRebuild: @escaping () -> Void,
-        selectedTitleID: @escaping () -> String?,
+        selectedArtworkKey: @escaping () -> String?,
         isHeroLayout: @escaping () -> Bool
     ) {
         detailsView.onPlay = onPlay
@@ -90,7 +98,7 @@ final class HeroStageCoordinator {
         detailsView.onOpenScreenshot = onOpenScreenshot
         self.onNeedsAmbientFallback = onNeedsAmbientFallback
         self.onFooterNeedsRebuild = onFooterNeedsRebuild
-        currentSelectedTitleIDProvider = selectedTitleID
+        currentSelectedArtworkKeyProvider = selectedArtworkKey
         isHeroLayoutProvider = isHeroLayout
         screenshotLightbox.onClose = { [weak self] in self?.closeScreenshotLightbox() }
         descriptionModal.onClose = { [weak self] in self?.closeDescriptionModal() }
@@ -105,7 +113,7 @@ final class HeroStageCoordinator {
             games,
             backdropEnabled: backdropEnabled,
             isHeroLayout: { [weak self] in self?.isHeroLayoutProvider?() == true },
-            currentSelectedTitleID: { [weak self] in self?.currentSelectedTitleIDProvider?() },
+            currentSelectedTitleID: { [weak self] in self?.currentSelectedArtworkKeyProvider?() },
             onMosaicReady: { [weak self] image, useScrim, direction in
                 self?.backdropView.setVisible(
                     true, image: image, animated: true, direction: direction, useScrim: useScrim
@@ -137,6 +145,7 @@ final class HeroStageCoordinator {
 
     func releaseCaches(cards: [GameCardView]) {
         cancelTasks()
+        mediaLoader.releaseOverrideCache()
         activeTitleID = nil
         activeScreenshots = []
         activeTotalScreenshotCount = 0
@@ -179,7 +188,7 @@ final class HeroStageCoordinator {
                     backdropEnabled: backdropEnabled,
                     direction: navDir,
                     isHeroLayout: { [weak self] in self?.isHeroLayoutProvider?() == true },
-                    currentSelectedTitleID: { [weak self] in self?.currentSelectedTitleIDProvider?() },
+                    currentSelectedTitleID: { [weak self] in self?.currentSelectedArtworkKeyProvider?() },
                     onReady: { [weak self] image, useScrim, direction in
                         self?.backdropView.setVisible(
                             true, image: image, animated: true, direction: direction, useScrim: useScrim
@@ -216,6 +225,7 @@ final class HeroStageCoordinator {
         let playTimeText = onlineMetadataEnabled ? LauncherState.formattedPlayTime(seconds: playTimeByKey[key]) : nil
         let navDir = lastNavDirection
         lastNavDirection = 0
+        let artworkKey = GameArtworkKey.sanitized(for: entry)
         detailsView.configure(
             title: entry.title,
             metadata: meta,
@@ -225,42 +235,39 @@ final class HeroStageCoordinator {
             showActions: onlineMetadataEnabled,
             transitionDirection: animated ? navDir : 0
         )
+        detailsView.setLogo(mediaLoader.cachedLogo(forGameKey: artworkKey))
         detailsView.isHidden = false
 
-        guard !titleID.isEmpty else {
+        if titleID.isEmpty {
+            // No eShop metadata to wait for; only local artwork overrides can supply a backdrop/logo.
             if awaitingInitialBackdrop {
                 awaitingInitialBackdrop = false
                 onNeedsAmbientFallback?(animated)
             }
-            cancelTasks()
-            activeTitleID = nil
-            activeScreenshots = []
-            activeTotalScreenshotCount = 0
-            collapseDeepDive(cards: cards, selectedIndex: selectedIndex, animated: false)
-            detailsView.clearImages()
-            backdropView.setVisible(false, image: nil, animated: animated)
+        } else if awaitingInitialBackdrop, meta == nil {
             return
         }
 
-        if awaitingInitialBackdrop, meta == nil {
-            return
-        }
-
-        if activeTitleID == titleID, !backdropEnabled || backdropView.isBackdropVisibleAndLoaded {
+        if activeArtworkKey == artworkKey, !backdropEnabled || backdropView.isBackdropVisibleAndLoaded {
             return
         }
 
         collapseDeepDive(cards: cards, selectedIndex: selectedIndex, animated: false)
         activeScreenshots = []
         activeTotalScreenshotCount = 0
+        if titleID.isEmpty {
+            activeTitleID = nil
+            detailsView.clearImages()
+        }
         mediaLoader.loadArtwork(
-            for: titleID,
+            for: entry,
             allowNetwork: onlineMetadataEnabled,
             animated: animated,
             onLoaded: { [weak self] artwork in
                 self?.finishArtworkLoad(
                     artwork: artwork,
                     titleID: titleID,
+                    artworkKey: artworkKey,
                     meta: meta,
                     navDir: navDir
                 )
@@ -268,19 +275,31 @@ final class HeroStageCoordinator {
         )
     }
 
-    var currentSelectedTitleIDProvider: (() -> String?)?
+    /// Returns `GameArtworkKey.sanitized(for:)` of the selected game, or `nil` when no game is selected.
+    var currentSelectedArtworkKeyProvider: (() -> String?)?
     var isHeroLayoutProvider: (() -> Bool)?
 
+    /// Forces the hero to re-resolve background/logo overrides after the user edits a game's artwork.
+    func invalidateArtwork(forGameKey gameKey: String) {
+        mediaLoader.invalidateOverrides(forGameKey: gameKey)
+        if activeArtworkKey == gameKey {
+            activeArtworkKey = nil
+        }
+    }
+
     private func finishArtworkLoad(
-        artwork: (banner: NSImage?, screenshots: [NSImage]),
+        artwork: HeroArtwork,
         titleID: String,
+        artworkKey: String,
         meta: GameMetadata?,
         navDir: CGFloat
     ) {
         guard isHeroLayoutProvider?() == true,
-              currentSelectedTitleIDProvider?() == titleID
+              currentSelectedArtworkKeyProvider?() == artworkKey
         else { return }
-        activeTitleID = titleID
+        activeTitleID = titleID.isEmpty ? nil : titleID
+        activeArtworkKey = artworkKey
+        detailsView.setLogo(artwork.logo)
         let visibleScreenshots = onlineMetadataEnabled ? artwork.screenshots : []
         activeScreenshots = visibleScreenshots
         let totalCount = onlineMetadataEnabled ? max(artwork.screenshots.count, meta?.screenshotURLs.count ?? 0) : 0

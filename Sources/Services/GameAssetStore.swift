@@ -74,6 +74,9 @@ actor GameAssetStore {
     private var assetOrder: [URL] = []
     private var colorCache: [String: CachedIconColors] = [:]
     private var inFlightTasks: [URL: Task<GameVisualAssets?, Never>] = [:]
+    /// User-chosen `.icon` artwork overrides keyed by `appURL`, taking precedence over the bundle icon.
+    private var iconOverrides: [URL: URL] = [:]
+    private var invalidationGenerations: [URL: Int] = [:]
     private var isColorCacheLoaded = false
     private var isColorCacheDirty = false
 
@@ -93,7 +96,10 @@ actor GameAssetStore {
     ) -> (average: NSColor?, primary: NSColor?, secondary: NSColor?, tertiary: NSColor?, isNearSquare: Bool)? {
         ensureColorCacheLoaded()
         guard let cached = colorCache[appURL.path], cached.isCurrentPalette else { return nil }
-        let currentMtime = Self.iconModificationTimestamp(iconURL: iconURL, appURL: appURL)
+        let currentMtime = Self.iconModificationTimestamp(
+            iconURL: effectiveIconURL(for: appURL, iconURL: iconURL),
+            appURL: appURL
+        )
         guard cached.iconMtime == currentMtime else { return nil }
         return (cached.averageColor, cached.primaryColor, cached.secondaryColor, cached.tertiaryColor, cached.isNearSquare)
     }
@@ -127,8 +133,9 @@ actor GameAssetStore {
     }
 
     /// Loads, trims, and samples visual assets for a game, deduplicating concurrent requests.
-    func assets(for appURL: URL, iconURL: URL?) async -> GameVisualAssets? {
+    func assets(for appURL: URL, iconURL bundleIconURL: URL?) async -> GameVisualAssets? {
         ensureColorCacheLoaded()
+        let iconURL = effectiveIconURL(for: appURL, iconURL: bundleIconURL)
 
         if let cached = assetCache[appURL] {
             touchOrder(appURL)
@@ -185,8 +192,12 @@ actor GameAssetStore {
             )
         }
 
+        let generation = invalidationGenerations[appURL, default: 0]
         inFlightTasks[appURL] = task
         let result = await task.value
+
+        // An artwork change invalidated this app while decoding: drop the stale result entirely.
+        guard invalidationGenerations[appURL, default: 0] == generation else { return nil }
         inFlightTasks[appURL] = nil
 
         guard let result else { return nil }
@@ -242,6 +253,54 @@ actor GameAssetStore {
         }
 
         flushColorCacheToDisk()
+    }
+
+    /// Returns the icon file that should be decoded for `appURL`: the user override when one is set.
+    func effectiveIconURL(for appURL: URL, iconURL: URL?) -> URL? {
+        iconOverrides[appURL] ?? iconURL
+    }
+
+    /// Syncs the override registry for the scanned library. Decoded images for changed apps are dropped;
+    /// persisted colors stay because they are already validated against the effective icon file's mtime.
+    func registerIconOverrides(_ overrides: [URL: URL], for appURLs: [URL]) {
+        for appURL in appURLs where iconOverrides[appURL] != overrides[appURL] {
+            iconOverrides[appURL] = overrides[appURL]
+            dropDecodedAsset(appURL: appURL)
+        }
+    }
+
+    /// Sets (or clears with `nil`) one app's icon override and drops every cached decode and sampled
+    /// palette so the next load re-samples ambient/glow colors from the new icon.
+    func setIconOverride(_ overrideURL: URL?, for appURL: URL) {
+        iconOverrides[appURL] = overrideURL
+        invalidate(appURL: appURL)
+        flushColorCacheToDisk()
+    }
+
+    /// Drops the in-memory decoded image, any in-flight decode, and the persisted color entry for `appURL`.
+    func invalidate(appURL: URL) {
+        ensureColorCacheLoaded()
+        dropDecodedAsset(appURL: appURL)
+        if colorCache.removeValue(forKey: appURL.path) != nil {
+            isColorCacheDirty = true
+        }
+    }
+
+    private func dropDecodedAsset(appURL: URL) {
+        invalidationGenerations[appURL, default: 0] += 1
+        inFlightTasks[appURL]?.cancel()
+        inFlightTasks[appURL] = nil
+        assetCache[appURL] = nil
+        assetOrder.removeAll { $0 == appURL }
+    }
+
+    func hasCachedAsset(for appURL: URL) -> Bool {
+        assetCache[appURL] != nil
+    }
+
+    func hasCachedColors(for appURL: URL) -> Bool {
+        ensureColorCacheLoaded()
+        return colorCache[appURL.path] != nil
     }
 
     /// Releases decoded `NSImage` instances (e.g., while a game is running) while

@@ -28,7 +28,8 @@ SWIFT_FLAGS = \
 	-framework Network \
 	-framework CoreAudio \
 	-framework AVFoundation \
-	-framework Carbon
+	-framework Carbon \
+	-framework Security
 
 SOUNDS = $(wildcard Resources/sounds/minimal/*.mp3)
 LICENSES = $(wildcard Resources/LICENSES/*)

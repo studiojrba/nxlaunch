@@ -10,6 +10,7 @@ protocol InputRouterDelegate: AnyObject {
     var profileModalView: ProfileModalView! { get }
     var profileStartupView: ProfileStartupView! { get }
     var savesModalView: GameSavesModalView! { get }
+    var artworkEditorView: GameArtworkEditorView! { get }
     var screensaverView: ScreensaverView! { get }
 
     var isQuitPromptOpen: Bool { get }
@@ -19,6 +20,7 @@ protocol InputRouterDelegate: AnyObject {
     var isFolderPickerOpen: Bool { get }
     var isProfileOpen: Bool { get }
     var isSavesOpen: Bool { get }
+    var isArtworkOpen: Bool { get }
     var isStartupProfileOpen: Bool { get }
     var isLaunchActive: Bool { get }
     var isGameRunning: Bool { get }
@@ -34,6 +36,7 @@ protocol InputRouterDelegate: AnyObject {
     func setGameOptionsOpen(_ open: Bool)
     func setProfileOpen(_ open: Bool)
     func closeSaves()
+    func closeArtwork()
     func rescanGames(playFeedback: Bool)
     func toggleSortMode()
     func toggleAllGames()
@@ -109,6 +112,8 @@ final class InputRouter {
         controller.onRescan = { [weak self] in
             guard let d = self?.delegate else { return }
             switch self?.activeModal(for: d) ?? .launcher {
+            case .artwork:
+                d.artworkEditorView.resetCurrentSlot()
             case .gameOptions:
                 d.gameOptionsView.resetFocusedOrAll()
             case .profile:
@@ -194,6 +199,8 @@ final class InputRouter {
             case .left: d.folderPickerView.moveHorizontal(-1)
             case .right: d.folderPickerView.moveHorizontal(1)
             }
+        } else if d.isArtworkOpen {
+            d.artworkEditorView.moveSelection(dir)
         } else if d.isSavesOpen {
             switch dir {
             case .up: d.savesModalView.moveSelection(-1)
@@ -238,6 +245,8 @@ final class InputRouter {
             d.profileStartupView.confirmCurrent()
         } else if d.isFolderPickerOpen {
             d.folderPickerView.confirmCurrentRow()
+        } else if d.isArtworkOpen {
+            d.artworkEditorView.confirmCurrent()
         } else if d.isSavesOpen {
             d.savesModalView.confirmCurrentRow()
         } else if d.isProfileOpen {
@@ -269,6 +278,10 @@ final class InputRouter {
             d.cancelActiveLaunch()
         } else if d.isFolderPickerOpen {
             d.folderPickerView.handleCancel()
+        } else if d.isArtworkOpen {
+            if !d.artworkEditorView.handleBack() {
+                d.closeArtwork()
+            }
         } else if d.isSavesOpen {
             if !d.savesModalView.handleBack() {
                 d.closeSaves()
@@ -292,56 +305,8 @@ final class InputRouter {
         }
     }
 
-    private enum ActiveModal {
-        case screensaver
-        case launch
-        case startupProfile
-        case folderPicker
-        case saves
-        case profile
-        case onboarding
-        case settings
-        case gameOptions
-        case quitPrompt
-        case launcherModal
-        case launcher
-    }
-
-    private func activeModal(for d: InputRouterDelegate) -> ActiveModal {
-        if d.screensaverView.isActive {
-            return .screensaver
-        }
-        if d.isLaunchActive {
-            return .launch
-        }
-        if d.isStartupProfileOpen, !d.isProfileOpen {
-            return .startupProfile
-        }
-        if d.isFolderPickerOpen {
-            return .folderPicker
-        }
-        if d.isSavesOpen {
-            return .saves
-        }
-        if d.isProfileOpen {
-            return .profile
-        }
-        if d.isOnboardingOpen {
-            return .onboarding
-        }
-        if d.isSettingsOpen {
-            return .settings
-        }
-        if d.isGameOptionsOpen {
-            return .gameOptions
-        }
-        if d.isQuitPromptOpen {
-            return .quitPrompt
-        }
-        if d.launcherView.isModalOpen {
-            return .launcherModal
-        }
-        return .launcher
+    private func activeModal(for d: InputRouterDelegate) -> InputModal {
+        InputModal.resolve(d)
     }
 
     private func handleControllerPage(_ delta: Int) {
@@ -350,6 +315,9 @@ final class InputRouter {
         switch activeModal(for: d) {
         case .folderPicker:
             d.folderPickerView.pageSelection(delta)
+        case .artwork:
+            d.recordUserActivity()
+            d.artworkEditorView.switchTab(delta)
         case .settings:
             d.recordUserActivity()
             d.settingsView.switchTab(delta)
@@ -416,6 +384,12 @@ final class InputRouter {
             case 116: d.folderPickerView.pageSelection(-1)
             case 121: d.folderPickerView.pageSelection(1)
             default: break
+            }
+            return
+        }
+        if d.isArtworkOpen {
+            if d.artworkEditorView.handleKeyDown(keyCode: keyCode, chars: chars, isRepeat: isRepeat) == .close {
+                d.closeArtwork()
             }
             return
         }

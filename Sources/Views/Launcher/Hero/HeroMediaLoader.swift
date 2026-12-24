@@ -11,6 +11,9 @@ final class HeroMediaLoader {
     private var allGamesKeysSignature: [String] = []
     private var cachedAllGamesMosaic: NSImage?
     private var cachedSquircleMosaic: NSImage?
+    private var overrideCache: [String: HeroArtworkOverrides] = [:]
+    private var overrideOrder: [String] = []
+    private let maxCachedOverrides = 3
 
     var hasActiveArtworkTask: Bool {
         artworkTask != nil
@@ -98,28 +101,98 @@ final class HeroMediaLoader {
         }
     }
 
+    /// Cached decoded logo override for `gameKey` (lets the hero swap text → logo without a flash).
+    func cachedLogo(forGameKey gameKey: String) -> NSImage? {
+        overrideCache[gameKey]?.logo
+    }
+
+    /// Drops decoded background/logo overrides after the user edits a game's artwork.
+    func invalidateOverrides(forGameKey gameKey: String) {
+        overrideCache[gameKey] = nil
+        overrideOrder.removeAll { $0 == gameKey }
+    }
+
+    func releaseOverrideCache() {
+        overrideCache.removeAll()
+        overrideOrder.removeAll()
+    }
+
+    /// Loads metadata artwork (banner + screenshots) for Title ID games, then layers any user
+    /// `.background` / `.logo` overrides on top. Overrides never depend on network or metadata state.
     func loadArtwork(
-        for titleID: String,
+        for game: GameEntry,
         allowNetwork: Bool,
         animated: Bool,
-        onLoaded: @escaping (_ artwork: (banner: NSImage?, screenshots: [NSImage])) -> Void
+        onLoaded: @escaping (_ artwork: HeroArtwork) -> Void
     ) {
         artworkTask?.cancel()
-        artworkTask = Task {
-            let artwork: (banner: NSImage?, screenshots: [NSImage])
-            if let cached = await MetadataService.shared.cachedArtwork(for: titleID) {
-                artwork = cached
-            } else {
-                if animated {
-                    try? await Task.sleep(nanoseconds: 35_000_000)
+        let titleID = game.titleID.uppercased()
+        let gameKey = GameArtworkKey.sanitized(for: game)
+        artworkTask = Task { [weak self] in
+            var metadataArtwork: (banner: NSImage?, screenshots: [NSImage]) = (nil, [])
+            if !titleID.isEmpty {
+                if let cached = await MetadataService.shared.cachedArtwork(for: titleID) {
+                    metadataArtwork = cached
+                } else {
+                    if animated {
+                        try? await Task.sleep(nanoseconds: 35_000_000)
+                    }
+                    guard !Task.isCancelled else { return }
+                    metadataArtwork = await MetadataService.shared.loadArtwork(for: titleID, allowNetwork: allowNetwork)
                 }
-                guard !Task.isCancelled else { return }
-                artwork = await MetadataService.shared.loadArtwork(for: titleID, allowNetwork: allowNetwork)
             }
+            guard !Task.isCancelled, let self else { return }
+            let overrides = await loadOverrides(gameKey: gameKey)
             guard !Task.isCancelled else { return }
-            await MainActor.run {
-                onLoaded(artwork)
-            }
+            onLoaded(
+                HeroArtwork(
+                    banner: overrides.background ?? metadataArtwork.banner,
+                    screenshots: metadataArtwork.screenshots,
+                    logo: overrides.logo
+                )
+            )
         }
     }
+
+    private func loadOverrides(gameKey: String) async -> HeroArtworkOverrides {
+        if let cached = overrideCache[gameKey] {
+            return cached
+        }
+        let records = await GameArtworkStore.shared.overrides(for: gameKey)
+        let backgroundURL = records[.background]?.fileURL
+        let logoURL = records[.logo]?.fileURL
+        var decoded = HeroArtworkOverrides(background: nil, logo: nil)
+        if backgroundURL != nil || logoURL != nil {
+            decoded = await Task.detached(priority: .userInitiated) {
+                HeroArtworkOverrides(
+                    background: backgroundURL.flatMap {
+                        ArtworkImageNormalizer.previewImage(at: $0, maxPixelSize: GameArtworkSlot.background.maxPixelSize)
+                    },
+                    logo: logoURL.flatMap {
+                        ArtworkImageNormalizer.previewImage(at: $0, maxPixelSize: GameArtworkSlot.logo.maxPixelSize)
+                    }
+                )
+            }.value
+        }
+        overrideCache[gameKey] = decoded
+        overrideOrder.removeAll { $0 == gameKey }
+        overrideOrder.append(gameKey)
+        while overrideOrder.count > maxCachedOverrides {
+            overrideCache[overrideOrder.removeFirst()] = nil
+        }
+        return decoded
+    }
+}
+
+/// Resolved hero media for the selected game.
+struct HeroArtwork {
+    let banner: NSImage?
+    let screenshots: [NSImage]
+    let logo: NSImage?
+}
+
+/// Decoded user artwork overrides relevant to the hero stage.
+struct HeroArtworkOverrides {
+    let background: NSImage?
+    let logo: NSImage?
 }

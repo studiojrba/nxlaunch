@@ -225,6 +225,12 @@ final class HomeShelfCoordinator {
         cards.forEach { $0.loadIcon() }
     }
 
+    func reloadIcon(forAppURL appURL: URL) {
+        for card in cards where card.entry.appURL == appURL {
+            card.reloadIcon()
+        }
+    }
+
     func setUseNeutralBorder(_ neutral: Bool, allGamesTile: AllGamesCardView?, animated: Bool) {
         cards.forEach { $0.setUseNeutralBorder(neutral, animated: animated) }
         allGamesTile?.setUseNeutralBorder(neutral, animated: animated)

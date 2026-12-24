@@ -4,6 +4,9 @@ import QuartzCore
 final class HeroDetailsView: NSView {
     private let mainStack = NSStackView()
     private let titleLabel = NSTextField(wrappingLabelWithString: "")
+    private let logoView = NSImageView()
+    private var logoWidthConstraint: NSLayoutConstraint?
+    private var logoHeightConstraint: NSLayoutConstraint?
     private let chipsStack = NSStackView()
     private let actionsStack = NSStackView()
     private let playButton = HeroActionButton(title: "Play", symbol: "play.fill")
@@ -76,6 +79,18 @@ final class HeroDetailsView: NSView {
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.shadow = Self.makeTextShadow()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        logoView.imageScaling = .scaleProportionallyUpOrDown
+        logoView.imageAlignment = .alignLeft
+        logoView.wantsLayer = true
+        logoView.shadow = Self.makeTextShadow()
+        logoView.isHidden = true
+        logoView.translatesAutoresizingMaskIntoConstraints = false
+        let logoWidth = logoView.widthAnchor.constraint(equalToConstant: 0)
+        let logoHeight = logoView.heightAnchor.constraint(equalToConstant: 0)
+        logoWidthConstraint = logoWidth
+        logoHeightConstraint = logoHeight
+        NSLayoutConstraint.activate([logoWidth, logoHeight])
 
         chipsStack.orientation = .horizontal
         chipsStack.alignment = .centerY
@@ -178,6 +193,7 @@ final class HeroDetailsView: NSView {
         mainStack.spacing = 12
         mainStack.setHuggingPriority(.required, for: .vertical)
         mainStack.translatesAutoresizingMaskIntoConstraints = false
+        mainStack.addArrangedSubview(logoView)
         mainStack.addArrangedSubview(titleLabel)
         mainStack.addArrangedSubview(chipsStack)
         mainStack.addArrangedSubview(actionsStack)
@@ -217,6 +233,7 @@ final class HeroDetailsView: NSView {
 
         titleLabel.font = .systemFont(ofSize: round(42 * scale), weight: .bold)
         titleMaxWidthConstraint?.constant = round(1120 * scale)
+        updateLogoSize()
         chipsStack.spacing = round(10 * scale)
         statsStack.spacing = round(10 * scale)
         actionsStack.spacing = round(12 * scale)
@@ -314,7 +331,10 @@ final class HeroDetailsView: NSView {
     ) {
         let titleChanged = titleLabel.stringValue != title
         titleLabel.stringValue = title
-        titleLabel.isHidden = false
+        titleLabel.isHidden = isShowingLogo
+        if titleChanged {
+            setLogo(nil)
+        }
         actionsStack.isHidden = !showActions
         optionsButton.isHidden = !showActions
 
@@ -348,9 +368,42 @@ final class HeroDetailsView: NSView {
         }
     }
 
+    /// Shows a transparent title logo in place of the text title; `nil` falls back to the text title.
+    func setLogo(_ image: NSImage?) {
+        guard logoView.image !== image else { return }
+        logoView.image = image
+        logoView.setAccessibilityLabel(image == nil ? nil : titleLabel.stringValue)
+        logoView.isHidden = image == nil
+        titleLabel.isHidden = image != nil
+        updateLogoSize()
+    }
+
+    var isShowingLogo: Bool {
+        !logoView.isHidden && logoView.image != nil
+    }
+
+    var displayedTitle: String {
+        titleLabel.stringValue
+    }
+
+    /// Fits the logo within a `UIScale`-adjusted box while preserving its aspect ratio.
+    private func updateLogoSize() {
+        guard let size = logoView.image?.size, size.width > 0, size.height > 0 else {
+            logoWidthConstraint?.constant = 0
+            logoHeightConstraint?.constant = 0
+            return
+        }
+        let maxWidth = round(560 * currentScale)
+        let maxHeight = round(150 * currentScale)
+        let fit = min(maxWidth / size.width, maxHeight / size.height)
+        logoWidthConstraint?.constant = round(size.width * fit)
+        logoHeightConstraint?.constant = round(size.height * fit)
+    }
+
     private func animateTextTransition(direction: CGFloat) {
         let offset = direction * 12
-        let layers = [titleLabel.layer, chipsStack.layer, statsStack.layer, descriptionContainer.layer].compactMap { $0 }
+        let layers = [titleLabel.layer, logoView.layer, chipsStack.layer, statsStack.layer, descriptionContainer.layer]
+            .compactMap { $0 }
         let timing = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
         for layer in layers {
             let slide = CABasicAnimation(keyPath: "transform.translation.x")

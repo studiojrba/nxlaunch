@@ -11,7 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
     var profileModalView: ProfileModalView!
     var profileStartupView: ProfileStartupView!
     var savesModalView: GameSavesModalView!
+    var artworkEditorView: GameArtworkEditorView!
     var screensaverView: ScreensaverView!
+    private var artworkPresenter: ArtworkEditorPresenter?
 
     private var config = LauncherConfig.loadOrCreate()
     private let libraryStore = LibraryStore()
@@ -55,6 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
 
     var isSavesOpen: Bool {
         overlayPresentation.isSavesOpen
+    }
+
+    var isArtworkOpen: Bool {
+        artworkPresenter?.isOpen ?? false
+    }
+
+    func closeArtwork() {
+        artworkPresenter?.close()
     }
 
     private(set) var isStartupProfileOpen = false
@@ -233,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
                     return !screensaverView.isActive && !launchCoordinator.isGameRunning &&
                         !isLaunchActive && !isSettingsOpen && !isGameOptionsOpen &&
                         !isOnboardingOpen && !isFolderPickerOpen && !isProfileOpen && !isStartupProfileOpen &&
-                        !isQuitPromptOpen && !launcherView.isModalOpen
+                        !isQuitPromptOpen && !isArtworkOpen && !launcherView.isModalOpen
                 },
                 onIdleTimeout: { [weak self] in self?.presentScreensaver() },
                 onDismissScreensaver: { [weak self] in self?.dismissScreensaver() },
@@ -255,7 +265,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
         profileModalView = views.profileModalView
         profileStartupView = views.profileStartupView
         savesModalView = views.savesModalView
+        artworkEditorView = views.artworkEditorView
         screensaverView = views.screensaverView
+        artworkPresenter = ArtworkEditorPresenter(
+            editorView: views.artworkEditorView,
+            gameOptionsView: views.gameOptionsView,
+            launcherView: views.launcherView,
+            controllerStatus: { [controller] in controller.currentStatus() },
+            isGameOptionsOpen: { [weak self] in self?.isGameOptionsOpen ?? false }
+        )
         profileStartupView.onSelectProfile = { [weak self] profile in
             self?.finishStartupProfileSelection(profile)
         }
@@ -522,6 +540,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, InputRouterDelegate {
         settingsView.updateHints(controllerStatus: status)
         gameOptionsView.updateControllerStatus(status)
         savesModalView.updateControllerStatus(status)
+        artworkEditorView.updateControllerStatus(status)
         onboardingView.updateControllerStatus(status)
         folderPickerView.updateControllerStatus(status)
         profileModalView.updateControllerStatus(status)

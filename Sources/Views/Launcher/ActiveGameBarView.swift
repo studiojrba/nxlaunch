@@ -333,15 +333,13 @@ final class ActiveGameBarView: NSView {
         } else {
             iconView.image = NSImage(systemSymbolName: "gamecontroller.fill", accessibilityDescription: nil)
             iconView.contentTintColor = Theme.mutedText
-            if let iconURL = game.iconURL {
-                iconLoadTask = Task { [weak self] in
-                    let loaded = await Task.detached(priority: .userInitiated) {
-                        NSImage(contentsOf: iconURL)
-                    }.value
-                    guard let self, !Task.isCancelled, let loaded else { return }
-                    iconView.contentTintColor = nil
-                    iconView.image = loaded
-                }
+            let appURL = game.appURL
+            let iconURL = game.iconURL
+            iconLoadTask = Task { [weak self] in
+                let loaded = await GameAssetStore.shared.assets(for: appURL, iconURL: iconURL)?.image
+                guard let self, !Task.isCancelled, let loaded else { return }
+                iconView.contentTintColor = nil
+                iconView.image = loaded
             }
         }
 

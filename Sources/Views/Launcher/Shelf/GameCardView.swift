@@ -391,6 +391,12 @@ final class GameCardView: NSView, HoverResettable {
         cachedAverageColor = nil
     }
 
+    /// Drops the decoded icon and colors and re-requests them (used after a custom icon is set or reset).
+    func reloadIcon() {
+        releaseIcon()
+        loadIcon()
+    }
+
     func loadIcon() {
         guard imageView.image == nil, iconLoadTask == nil else { return }
         let iconURL = entry.iconURL
